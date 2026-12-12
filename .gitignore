@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+apps/desktop/src-tauri/target/
+apps/android/android/app/build/
+apps/android/android/.gradle/
+apps/android/android/build/
+data/
+*.sqlite*
+.env
+release/

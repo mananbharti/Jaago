@@ -1,0 +1,15 @@
+{
+  "name": "jaago",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Jaago: an alarm system that actually wakes you up, for desktop, web and Android.",
+  "author": "Manan Bharti",
+  "license": "MIT",
+  "workspaces": ["packages/core", "packages/server", "packages/web", "packages/mcp"],
+  "scripts": {
+    "build": "npm run build -w @jaago/core && npm run build -w @jaago/web && npm run build -w @jaago/server && npm run build -w @jaago/mcp",
+    "test": "npm test -w @jaago/core && npm test -w @jaago/server && npm test -w @jaago/mcp",
+    "sounds": "node sounds/generate.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
