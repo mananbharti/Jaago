@@ -52,7 +52,8 @@ jobs:
       - run: npm run build -w @jaago/core && npm run build -w @jaago/web
       - name: Build installer
         working-directory: apps/desktop
-        run: npx tauri build --bundles nsis --config '{\"build\":{\"beforeBuildCommand\":\"\"}}'
+        shell: bash
+        run: npx tauri build --bundles nsis --config '{"build":{"beforeBuildCommand":""}}'
       - uses: actions/upload-artifact@v4
         with:
           name: jaago-windows
