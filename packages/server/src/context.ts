@@ -55,6 +55,8 @@ export interface Principal {
   isSession: boolean;
 }
 
+const SEEN_EVERY_MS = 5 * 60_000;
+
 export function authenticate(ctx: Ctx, req: FastifyRequest, need?: Scope | 'session'): Principal {
   const h = req.headers.authorization ?? '';
   const tok = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
@@ -64,13 +66,14 @@ export function authenticate(ctx: Ctx, req: FastifyRequest, need?: Scope | 'sess
   if (tok.startsWith('jgs_')) {
     const row = ctx.db.prepare('SELECT user_id, device_id FROM sessions WHERE token_hash = ?').get(hash) as { user_id: string; device_id: string } | undefined;
     if (row) {
-      ctx.db.prepare('UPDATE devices SET last_seen = ? WHERE id = ?').run(ctx.now(), row.device_id);
+      // Coarse on purpose: a write per request would keep the free Postgres backup awake all day.
+      ctx.db.prepare('UPDATE devices SET last_seen = ? WHERE id = ? AND last_seen < ?').run(ctx.now(), row.device_id, ctx.now() - SEEN_EVERY_MS);
       p = { userId: row.user_id, deviceId: row.device_id, keyId: null, scopes: new Set(SCOPES), isSession: true };
     }
   } else if (tok.startsWith('jg_live_')) {
     const row = ctx.db.prepare('SELECT id, user_id, scopes FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL').get(hash) as { id: string; user_id: string; scopes: string } | undefined;
     if (row) {
-      ctx.db.prepare('UPDATE api_keys SET last_used = ? WHERE id = ?').run(ctx.now(), row.id);
+      ctx.db.prepare('UPDATE api_keys SET last_used = ? WHERE id = ? AND (last_used IS NULL OR last_used < ?)').run(ctx.now(), row.id, ctx.now() - SEEN_EVERY_MS);
       p = { userId: row.user_id, deviceId: null, keyId: row.id, scopes: new Set(row.scopes.split(' ')), isSession: false };
     }
   }

@@ -59,10 +59,10 @@ export const AlarmFields = z.object({
   rampSeconds: z.number().int().min(0).max(300).default(20),
   overrideSystemVolume: z.boolean().default(true),
   vibrate: z.boolean().default(true),
-  snooze: SnoozeSchema.default({}),
+  snooze: SnoozeSchema.prefault({}),
   /** Done in order; all must be finished to dismiss. Empty = plain dismiss button. */
   missions: z.array(MissionSchema).max(3).default([{ type: 'math', difficulty: 2, amount: 3, target: null }]),
-  wakeCheck: WakeCheckSchema.default({}),
+  wakeCheck: WakeCheckSchema.prefault({}),
   /** Skip the occurrence on this local date. */
   skipDate: ISODate.nullable().default(null),
   devices: z.union([z.literal('all'), z.array(z.string().max(64)).max(20)]).default('all'),
@@ -103,8 +103,17 @@ export function makeAlarm(input: AlarmInput, opts: { id?: string; now?: number; 
 }
 
 /** Apply a validated patch; returns a new alarm with a bumped updatedAt. */
+/**
+ * Zod 4 fills defaults even inside .partial(), so a parsed patch carries every field.
+ * Keep only the fields the caller actually sent, or a one-field patch would reset the rest.
+ */
+export function presentOnly<T extends object>(parsed: T, input: unknown): Partial<T> {
+  const sent = input && typeof input === 'object' ? new Set(Object.keys(input)) : new Set<string>();
+  return Object.fromEntries(Object.entries(parsed).filter(([k]) => sent.has(k))) as Partial<T>;
+}
+
 export function patchAlarm(a: Alarm, patch: AlarmPatch, now = Date.now()): Alarm {
-  const p = AlarmPatch.parse(patch);
+  const p = presentOnly(AlarmPatch.parse(patch), patch);
   return AlarmSchema.parse({ ...a, ...p, updatedAt: Math.max(now, a.updatedAt + 1) });
 }
 

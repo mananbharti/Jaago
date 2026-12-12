@@ -1,0 +1,22 @@
+# One-click deploy on Render's free plan: the server, the web app and wake links on one URL.
+# Render's free disk is wiped on every restart, so set DATABASE_URL to a free Postgres
+# (Neon or Supabase) and Jaago keeps its data there. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: jaago
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build -w @jaago/core && npm run build -w @jaago/web && npm run build -w @jaago/server
+    startCommand: node packages/server/dist/index.js
+    healthCheckPath: /v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATA_DIR
+        value: /tmp/jaago
+      - key: DATABASE_URL
+        sync: false

@@ -5,15 +5,15 @@ Friends can wake you with a link you control, and AI assistants can set your ala
 
 | Piece | Where | Status |
 |---|---|---|
-| Alarm engine (shared rules) | `packages/core` | 41 tests |
+| Alarm engine (shared rules) | `packages/core` | 43 tests |
 | Sync and wake-link server | `packages/server` | 21 tests |
 | App screens (web, iPhone, laptop, Android) | `packages/web` | 12 browser tests |
 | AI assistant connector (MCP) | `packages/mcp` | 5 tests |
-| Laptop app (Tauri) | `apps/desktop` | Windows and Linux built; macOS builds on a Mac |
-| Android app (Capacitor + native engine) | `apps/android` | Builds on your machine |
+| Laptop app (Tauri) | `apps/desktop` | Windows, Linux and macOS built by GitHub Actions |
+| Android app (Capacitor + native engine) | `apps/android` | Built by GitHub Actions |
 
 Docs: `docs/PLAN.md` (research, features, limits), `docs/DESIGN.md` (why it looks the way it
-does), `docs/API.md` (REST and MCP).
+does), `docs/API.md` (REST and MCP), `docs/DEPLOY.md` (free hosting).
 
 ## Run it
 
@@ -29,3 +29,14 @@ Server: `cd packages/server && DATA_DIR=./data PORT=8787 PUBLIC_URL=http://local
 then open http://localhost:8787. The server also serves the web app.
 
 Installers: `apps/desktop/README.md` and `apps/android/README.md`.
+
+## Put it online
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/mananbharti/jaago)
+
+Free on Render with a free Neon database: steps in `docs/DEPLOY.md`.
+
+## Get the apps
+
+Actions → **Build apps** → **Run workflow** builds the Android APK, the Mac .dmg, the Windows
+installer and the Linux .deb, .rpm and AppImage. Download them from the finished run.

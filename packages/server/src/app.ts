@@ -54,9 +54,9 @@ export async function buildApp(opts: { db: DB; cfg: Config; push: PushSender; no
 
   if (opts.cfg.webDir && existsSync(opts.cfg.webDir)) {
     const indexHtml = readFileSync(join(opts.cfg.webDir, 'index.html'), 'utf8');
-    await app.register(fastifyStatic, { root: opts.cfg.webDir, wildcard: false, setHeaders: (res, path) => {
-      if (path.endsWith('sw.js') || path.endsWith('.webmanifest') || path.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
-      else if (/assets\//.test(path)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    await app.register(fastifyStatic, { root: opts.cfg.webDir, wildcard: false, setHeaders: (reply, path) => {
+      if (path.endsWith('sw.js') || path.endsWith('.webmanifest') || path.endsWith('index.html')) reply.header('Cache-Control', 'no-cache');
+      else if (/assets\//.test(path)) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
     } });
     // Single-page app: any other GET that isn't the API returns index.html.
     app.setNotFoundHandler((req, reply) => {

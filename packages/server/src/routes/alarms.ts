@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { AlarmFields, AlarmPatch, AlarmSchema, makeAlarm, nextFire, nextOccurrenceDate, patchAlarm, upcoming } from '@jaago/core';
+import { AlarmFields, AlarmPatch, presentOnly, AlarmSchema, makeAlarm, nextFire, nextOccurrenceDate, patchAlarm, upcoming } from '@jaago/core';
 import { authenticate, HttpError, parse, type Ctx } from '../context.js';
 import { deliverRing, getAlarm, listAlarms, newEventId, reportEventStatus, saveAlarm } from '../services.js';
 
@@ -65,7 +65,7 @@ export function alarmRoutes(app: FastifyInstance, ctx: Ctx): void {
     const p = authenticate(ctx, req, 'alarms:write');
     const a = getAlarm(ctx, p.userId, (req.params as any).id);
     if (!a || a.deleted) throw new HttpError(404, 'not_found', 'Alarm not found.');
-    const patch = parse(AlarmPatch, req.body);
+    const patch = presentOnly(parse(AlarmPatch, req.body), req.body);
     const next = patchAlarm(a, patch, ctx.now());
     saveAlarm(ctx, p.userId, next, { fromDevice: p.deviceId });
     return withNext(next);
