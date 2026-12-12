@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" fill="none">
+  <!-- Android adaptive icon foreground: art inside the 66dp safe circle, transparent around it. -->
+  <g transform="translate(30 30) scale(1.5)">
+    <path d="M8.5 20.5a7.5 7.5 0 0 1 15 0" fill="#F2A65A"/>
+    <path d="M5 21h22" stroke="#E9E4DA" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M16 6.5v2.6M8.6 9.6l1.7 1.8M23.4 9.6l-1.7 1.8" stroke="#F2A65A" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M11 25h10" stroke="#77736B" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -149,10 +149,13 @@ What we cannot do, stated plainly: ring from a fully powered-off laptop, force s
 when headphones are connected, or guarantee wake from Modern Standby or a closed MacBook.
 
 ### 5a. Linux packaging, for all major distros
-* **AppImage**: one file that runs on any distro. It is built inside an older base system
-  (Ubuntu 22.04, glibc 2.35) so it also runs on Debian 12, Ubuntu 22.04+, Fedora, Arch, openSUSE.
-* **.deb** for Debian/Ubuntu/Mint/Pop!_OS and **.rpm** for Fedora/RHEL/openSUSE, which add a
-  menu entry and autostart cleanly.
+* **.rpm** for Fedora, RHEL, openSUSE and **.deb** for Ubuntu, Debian, Mint, Pop!_OS. Both are
+  built inside Ubuntu 22.04, so the app needs glibc 2.34 or newer: Fedora 35+, Ubuntu 22.04+,
+  Debian 12+, Mint 21+, current Arch and openSUSE Tumbleweed.
+* Arch and other distros: the `jaago` binary from the same build runs directly once
+  `webkit2gtk-4.1`, `gtk3` and `libayatana-appindicator` are installed.
+* **AppImage is not built here**: its packaging tool downloads from GitHub, which this build
+  machine can't reach. `npm run desktop:linux` on any Linux machine builds it.
 * Sound works on PipeWire, PulseAudio or bare ALSA. Tray icon needs a desktop with
   AppIndicator support (KDE, Cinnamon, XFCE; GNOME needs the AppIndicator extension, which
   Fedora and Ubuntu ship). Without a tray the app keeps a small window instead.
@@ -190,11 +193,13 @@ when headphones are connected, or guarantee wake from Modern Standby or a closed
 * The sleeper can always dismiss; a link never disables snooze limits they chose to allow.
 
 ## 8. AI assistant access
-* API keys (`jg_live_…`) with scopes `alarms:read`, `alarms:write`, `wake:ring`, revocable.
-* REST: `/v1/alarms` CRUD, `/v1/ring` (ring my devices now), `/v1/links`, public
-  `/v1/w/:token` for link holders. OpenAPI 3.1 spec in `docs/openapi.yaml`.
-* MCP server (`packages/mcp`, stdio): `list_alarms`, `set_alarm`, `update_alarm`,
-  `delete_alarm`, `skip_next`, `ring_now`, `wake_with_link`.
+* API keys (`jg_live_…`) with scopes `alarms:read`, `alarms:write`, `wake:ring`, `links:read`,
+  revocable. Full reference in `docs/API.md`.
+* REST: `/v1/alarms` CRUD and skip, `/v1/ring` (ring my devices now), public `/v1/w/:token`
+  for link holders.
+* MCP server (`packages/mcp`, one file, stdio): `list_alarms`, `upcoming_alarms`, `set_alarm`,
+  `update_alarm`, `skip_next`, `delete_alarm`, `ring_now`, `list_sounds`. Creating wake links
+  stays in the app on purpose: an assistant shouldn't hand out the power to wake you.
 
 ## 9. Security & privacy
 scrypt password hashes; random session tokens stored as SHA-256; device pairing by 6-digit
@@ -205,8 +210,9 @@ every input; IPs stored only as salted hashes; no analytics or third-party track
 * Tests: core unit tests (schedule, DST, missions, policy), server API tests (auth, sync,
   links, rate limits, AI keys, WebSocket delivery), Rust unit tests on the same schedule
   plan tests, web component build, MCP tool tests against a live test server.
-* Artifacts: Linux AppImage + RPM + DEB, Windows NSIS installer (+ portable exe),
-  macOS build script (the .dmg is built on a Mac), server Docker image, PWA, Android APK.
+* Artifacts built here: Windows NSIS installer, Linux RPM + DEB, PWA, server, MCP file.
+  Built on your machine: Android APK (Google's Android build server is blocked here),
+  macOS .dmg (needs a Mac), Linux AppImage (optional).
   iPhone stays a web app (PWA): no App Store publishing.
 * Not done without Manan's yes: GitHub repo/push, public server deploy, store publishing,
   domain or hosting purchase.

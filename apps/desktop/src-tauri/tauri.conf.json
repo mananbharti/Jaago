@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Jaago",
+  "version": "1.0.0",
+  "identifier": "app.jaago.desktop",
+  "build": {
+    "frontendDist": "../../../packages/web/dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev -w @jaago/web",
+    "beforeBuildCommand": "npm run build -w @jaago/core && npm run build -w @jaago/web"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Jaago",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 380,
+        "minHeight": 600,
+        "center": true,
+        "backgroundColor": "#0E0F13",
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: wss: http: ws:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "An alarm you can't sleep through",
+    "longDescription": "Jaago rings loud on your laptop, turns the volume up, keeps the laptop awake and only stops when you finish a mission. Friends and AI assistants can wake you with a link.",
+    "copyright": "© 2026 Manan Bharti. MIT licence.",
+    "publisher": "Manan Bharti",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "linux": {
+      "deb": { "depends": ["libayatana-appindicator3-1"] },
+      "rpm": { "depends": ["libayatana-appindicator-gtk3"] },
+      "appimage": { "bundleMediaFramework": false }
+    },
+    "windows": { "nsis": { "installMode": "currentUser", "displayLanguageSelector": false } },
+    "macOS": { "minimumSystemVersion": "11.0" }
+  }
+}

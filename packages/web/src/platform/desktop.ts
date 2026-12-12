@@ -5,7 +5,7 @@ type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 /** Laptop app (Tauri). The Rust side owns timing, sound, volume override and power. */
 export class DesktopPlatform implements Platform {
   kind = 'desktop' as const;
-  name = 'this laptop';
+  name = /Mac OS X|Macintosh/.test(navigator.userAgent) ? 'this Mac' : 'this laptop';
   caps = { background: true, overrideVolume: true, wakeFromSleep: true, hardMode: true, vibrate: false };
   private invoke: Invoke = async () => { throw new Error('Not ready'); };
 

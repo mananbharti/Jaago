@@ -15,7 +15,10 @@ if (waker) {
   void Promise.all([import('./App'), import('./lib/store')]).then(async ([{ App }, { startStore }]) => {
     root.render(<StrictMode><App /></StrictMode>);
     await startStore();
-    if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
+    // Only the browser version needs the offline worker; the laptop and Android apps ship their files inside.
+    const { platform } = await import('./platform');
+    const secure = location.protocol === 'https:' || (location.protocol === 'http:' && location.hostname === 'localhost');
+    if (platform.kind === 'web' && 'serviceWorker' in navigator && secure) {
       navigator.serviceWorker?.register('/sw.js').catch(() => undefined);
     }
   });

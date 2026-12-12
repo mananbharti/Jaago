@@ -10,6 +10,8 @@ export interface NativeRing {
   rampSeconds: number;
   overrideSystemVolume: boolean;
   vibrate: boolean;
+  /** Android only: who rang it, for rings that arrive while the app is closed. */
+  from?: string | null;
 }
 
 export interface DesktopSettings {

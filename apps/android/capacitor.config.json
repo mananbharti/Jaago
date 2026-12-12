@@ -1,0 +1,10 @@
+{
+  "appId": "app.jaago.android",
+  "appName": "Jaago",
+  "webDir": "../../packages/web/dist",
+  "android": {
+    "backgroundColor": "#0E0F13",
+    "allowMixedContent": false
+  },
+  "server": { "androidScheme": "https" }
+}

@@ -1,1 +1,31 @@
 # Jaago
+
+An alarm you can't sleep through, for Windows, Linux, macOS, Android and iPhone (web app).
+Friends can wake you with a link you control, and AI assistants can set your alarms.
+
+| Piece | Where | Status |
+|---|---|---|
+| Alarm engine (shared rules) | `packages/core` | 41 tests |
+| Sync and wake-link server | `packages/server` | 21 tests |
+| App screens (web, iPhone, laptop, Android) | `packages/web` | 12 browser tests |
+| AI assistant connector (MCP) | `packages/mcp` | 5 tests |
+| Laptop app (Tauri) | `apps/desktop` | Windows and Linux built; macOS builds on a Mac |
+| Android app (Capacitor + native engine) | `apps/android` | Builds on your machine |
+
+Docs: `docs/PLAN.md` (research, features, limits), `docs/DESIGN.md` (why it looks the way it
+does), `docs/API.md` (REST and MCP).
+
+## Run it
+
+Needs Node 22+.
+
+```sh
+npm install
+npm run build
+npm test
+```
+
+Server: `cd packages/server && DATA_DIR=./data PORT=8787 PUBLIC_URL=http://localhost:8787 node dist/index.js`,
+then open http://localhost:8787. The server also serves the web app.
+
+Installers: `apps/desktop/README.md` and `apps/android/README.md`.

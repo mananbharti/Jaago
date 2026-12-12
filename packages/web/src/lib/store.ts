@@ -535,7 +535,7 @@ function onNativeRing(n: NativeRing): void {
   if (state.ring?.req.key === n.key) return;
   const a = n.alarmId ? state.alarms.find((x) => x.id === n.alarmId) : null;
   const req = a ? requestFromAlarm(a, n.at) : {
-    key: n.key, alarmId: n.alarmId, eventId: n.eventId, source: 'self' as const, title: n.title, from: null, scheduledAt: n.at, sound: n.sound,
+    key: n.key, alarmId: n.alarmId, eventId: n.eventId, source: n.from ? 'link' as const : 'self' as const, title: n.title, from: n.from ?? null, scheduledAt: n.at, sound: n.sound,
     volume: n.volume, rampSeconds: n.rampSeconds, overrideSystemVolume: n.overrideSystemVolume, vibrate: n.vibrate,
     missions: [DEFAULT_REMOTE_MISSION], snooze: { enabled: true, minutes: 5, maxCount: 3, shrink: false }, wakeCheck: { enabled: false, afterMinutes: 5 },
   };

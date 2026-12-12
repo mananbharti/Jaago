@@ -1,0 +1,16 @@
+{
+  "name": "@jaago/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jaago for Windows, Linux and macOS (Tauri).",
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "tauri icon icon-source.png -o src-tauri/icons",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:linux": "tauri build --bundles deb,rpm,appimage",
+    "build:windows": "tauri build --target x86_64-pc-windows-gnu --bundles nsis",
+    "build:mac": "tauri build --target universal-apple-darwin --bundles app,dmg"
+  },
+  "devDependencies": { "@tauri-apps/cli": "2.13.0" }
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same night palette as the web app (docs/DESIGN.md): the phone never flashes white at 6 AM. -->
+    <color name="jaago_night">#0E0F13</color>
+    <color name="jaago_surface">#16181F</color>
+    <color name="jaago_sun">#F2A65A</color>
+    <color name="jaago_text">#E9E4DA</color>
+</resources>
