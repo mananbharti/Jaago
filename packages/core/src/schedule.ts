@@ -14,8 +14,9 @@ export function weekday0(d: DateTime): number {
 /**
  * Next time (ms epoch) the alarm rings strictly after `nowMs`, or null.
  * Local times that do not exist (DST gap) move forward by the gap; ambiguous
- * times (DST overlap) use the earlier instant. The Rust and Kotlin engines
- * implement the same rule and are checked against `test/vectors.json`.
+ * times (DST overlap) use the earlier instant. Only this function does time
+ * zone maths: the laptop and Android apps receive a plan of absolute times
+ * (see `planOccurrences`) and just keep time.
  */
 export function nextFire(a: Pick<Alarm, 'enabled' | 'deleted' | 'time' | 'tz' | 'repeat' | 'date' | 'skipDate'>, nowMs: number): number | null {
   if (!a.enabled || a.deleted) return null;
@@ -90,4 +91,27 @@ export function wakeTimesFor(bedAtMs: number, fallAsleepMinutes = 15, cycles = [
     wakeAt: bedAtMs + (c * 90 + fallAsleepMinutes) * 60000,
     sleepHours: (c * 90) / 60,
   }));
+}
+
+export interface PlannedRing { key: string; alarmId: string; at: number }
+
+/**
+ * The next `perAlarm` occurrences of every enabled alarm, as absolute times.
+ * Native engines (laptop, Android) arm these. Every ring re-plans, so a
+ * repeating alarm never runs off the end of its plan. A one-time alarm has
+ * one occurrence. Keys are stable: `alarmId@epochMs`.
+ */
+export function planOccurrences(alarms: Alarm[], nowMs: number, perAlarm = 3): PlannedRing[] {
+  const out: PlannedRing[] = [];
+  for (const a of alarms) {
+    let t = nowMs;
+    for (let i = 0; i < perAlarm; i++) {
+      const at = nextFire(a, t);
+      if (at === null) break;
+      out.push({ key: `${a.id}@${at}`, alarmId: a.id, at });
+      if (a.repeat.length === 0) break;
+      t = at;
+    }
+  }
+  return out.sort((x, y) => x.at - y.at || x.alarmId.localeCompare(y.alarmId));
 }

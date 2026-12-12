@@ -10,7 +10,7 @@ against its public pages (sources at the end of this section). For each one: doe
 on each Jaago device, and how. "✓" = built and tested here, "◐" = built, needs a real-device
 test, "✗" = not possible or not allowed, with the reason.
 
-| Alarmy feature (verified) | Desktop (Win/Fedora) | Android | iPhone PWA | How Jaago does it / why not |
+| Alarmy feature (verified) | Laptop (Win/Linux/macOS) | Android | iPhone PWA | How Jaago does it / why not |
 |---|---|---|---|---|
 | Math mission, adjustable difficulty | ✓ | ◐ | ✓ in foreground | 4 levels, answers checked in `@jaago/core` |
 | Typing mission | ✓ | ◐ | ✓ | Exact phrase, spaces and curly quotes forgiven |
@@ -25,7 +25,7 @@ test, "✗" = not possible or not allowed, with the reason.
 | Wake Up Check (re-rings if you ignore it) | ✓ | ◐ | ◐ | N minutes after dismissal, "Are you up?" — no tap in 60 s → rings again with missions |
 | Anti-snooze / snooze limits | ✓ | ◐ | ✓ | Max snoozes; optional shrinking snooze (8 → 4 → 2 → 1 min) |
 | Loud tones + your own ringtone | ✓ | ◐ | notification sound only (iOS limit) | 10 synthesized CC0 sounds + import your own file |
-| Raise system volume while ringing | ✓ Win ◐ / ✓ Fedora ◐ | ◐ alarm stream | ✗ iOS forbids | Restored after dismissal |
+| Raise system volume while ringing | Win ◐ / Linux ◐ / macOS ◐ | ◐ alarm stream | ✗ iOS forbids | Restored after dismissal |
 | Sleep sounds (rain, waves, white noise, ASMR) | ✓ | ✓ | ✓ while open | Generated live in the browser engine (no files), with a fade-out timer |
 | Snore & sleep recorder | ◐ mic | ◐ while app open | ◐ while open | Logs room loudness overnight and keeps short clips of loud moments, on the device only. We do not claim sleep depth: a microphone can't measure it honestly |
 | Bedtime alarm / reminder | ✓ | ◐ | ◐ push | From the sleep-cycle calculator or a fixed time |
@@ -83,8 +83,8 @@ Nothing is copied from Alarmy: no name, logo, screens, sounds or text.
                     WebSocket│           │Web Push / WebSocket
                   ┌──────────▼──┐   ┌────▼──────────────┐  ┌─────────────────────────┐
                   │ Desktop app │   │ Web app (PWA)     │  │ Android app             │
-                  │ Windows +   │   │ iPhone, any phone │  │ exact alarms, full-     │
-                  │ Fedora      │   │ browser           │  │ screen ringing          │
+                  │ Windows,    │   │ iPhone, any phone │  │ exact alarms, full-     │
+                  │ Linux, macOS│   │ browser           │  │ screen ringing          │
                   └─────────────┘   └───────────────────┘  └─────────────────────────┘
 ```
 
@@ -103,8 +103,9 @@ Nothing is copied from Alarmy: no name, logo, screens, sounds or text.
 ### Why this stack
 * Manan already knows TypeScript/React/Node; one React UI serves desktop, web and Android.
 * Tauri instead of Electron: ~10 MB installers instead of ~100 MB, and Rust gives direct
-  access to Windows audio/power APIs. Trade-off: the Linux build depends on WebKitGTK and
-  the Windows build is cross-compiled with MinGW (tested in CI here, not on real Windows).
+  access to Windows audio/power APIs. Trade-off: the Linux build depends on WebKitGTK, the
+  Windows build is cross-compiled with MinGW (built here, not run on real Windows), and the
+  macOS build has to be made on a Mac (section 5b).
 * SQLite instead of a hosted database: free, self-hostable, zero setup. Trade-off: a single
   server instance (fine for personal and small-group use).
 
@@ -113,15 +114,19 @@ Nothing is copied from Alarmy: no name, logo, screens, sounds or text.
 `time` (HH:MM) in an IANA time zone, `repeat` weekdays (empty = once), optional `date`,
 `sound`, `volume`, `rampSeconds`, `overrideSystemVolume`, `snooze {enabled, minutes, maxCount}`,
 `mission {type, difficulty, rounds}`, `wakeCheck {enabled, afterMinutes}`, `skipDate`,
-`devices` ("all" or device ids), `source` (me / ai / link). DST is handled by Luxon (TS)
-and chrono-tz (Rust); both are checked against the same shared test vectors.
+`devices` ("all" or device ids), `source` (me / ai / link). Time-zone and DST maths happen in
+one place only (the shared TypeScript engine, Luxon). It hands the laptop and Android
+engines a *plan*: the next 3 occurrences of every alarm as absolute times. Native code
+just keeps time, so the three apps can never disagree about when 7:00 is. Every ring
+re-plans, so a repeating alarm never runs off the end of its plan.
 
 Sync: last-writer-wins on `updatedAt`, with tombstones for deletes, so offline edits merge.
 
 ## 4. Ringing rules
 * Volume ramps from 20% to the alarm volume over `rampSeconds` (0 = full at once).
 * "Override system volume": unmute and raise the system output to 100% while ringing,
-  restore afterwards. Windows: Core Audio endpoint API. Linux: `wpctl`, falling back to `pactl`.
+  restore afterwards. Windows: Core Audio endpoint API. Linux: `wpctl` (PipeWire), then
+  `pactl` (PulseAudio), then `amixer` (plain ALSA). macOS: `osascript` "set volume".
 * Snooze: limited by `maxCount`; when used up, the snooze button disappears.
 * Missions must be solved to dismiss: math (4 difficulty levels), typing a phrase exactly,
   memory (repeat a tile sequence), and an "awake check" puzzle. Solving pauses the sound
@@ -131,17 +136,38 @@ Sync: last-writer-wins on `updatedAt`, with tombstones for deletes, so offline e
 * Auto-stop safety: an alarm rings at most 30 minutes, then stops and logs "missed".
 
 ## 5. Keeping the laptop able to ring
-| Situation | Windows | Fedora |
-|---|---|---|
-| App running, laptop awake | Rings | Rings |
-| Idle sleep while an alarm is pending | Prevented (`SetThreadExecutionState`) | Prevented (`systemd-inhibit`) |
-| Laptop asleep (lid closed / manual sleep) | Wake timer (`SetWaitableTimer` with resume). Needs "Allow wake timers" in the power plan; many Modern Standby laptops ignore it | Optional RTC wake (`/sys/class/rtc/rtc0/wakealarm`) after a one-time admin step; firmware-dependent |
-| Lid closed | Windows lid action must be "Do nothing" | Optional lid-switch inhibitor (`systemd-inhibit --what=handle-lid-switch`) |
-| Laptop shut down | Cannot ring | Cannot ring |
-| Headphones plugged in | Rings in headphones | Rings in headphones |
+| Situation | Windows | Linux (any distro) | macOS |
+|---|---|---|---|
+| App running, laptop awake | Rings | Rings | Rings |
+| Idle sleep while an alarm is pending | Prevented (`SetThreadExecutionState`) | Prevented with `systemd-inhibit` on systemd distros (Fedora, Ubuntu, Debian, Arch, openSUSE…); not on non-systemd distros | Prevented (`caffeinate -i`) |
+| Laptop asleep (lid closed / manual sleep) | Wake timer (`SetWaitableTimer` with resume). Needs "Allow wake timers" in the power plan; many Modern Standby laptops ignore it | Optional RTC wake (`/sys/class/rtc/rtc0/wakealarm`) after a one-time admin step; firmware-dependent | Optional `pmset schedule wake`, which needs your admin password each time the plan changes, so it is off by default |
+| Lid closed | Windows lid action must be "Do nothing" | Optional lid-switch inhibitor (`systemd-inhibit --what=handle-lid-switch`) | A MacBook sleeps when the lid closes (unless on power with an external display); wake via `pmset` above |
+| Laptop shut down | Cannot ring | Cannot ring | Cannot ring |
+| Headphones plugged in | Rings in headphones | Rings in headphones | Rings in headphones |
 
 What we cannot do, stated plainly: ring from a fully powered-off laptop, force speakers
-when headphones are connected, or guarantee wake from Modern Standby.
+when headphones are connected, or guarantee wake from Modern Standby or a closed MacBook.
+
+### 5a. Linux packaging, for all major distros
+* **AppImage**: one file that runs on any distro. It is built inside an older base system
+  (Ubuntu 22.04, glibc 2.35) so it also runs on Debian 12, Ubuntu 22.04+, Fedora, Arch, openSUSE.
+* **.deb** for Debian/Ubuntu/Mint/Pop!_OS and **.rpm** for Fedora/RHEL/openSUSE, which add a
+  menu entry and autostart cleanly.
+* Sound works on PipeWire, PulseAudio or bare ALSA. Tray icon needs a desktop with
+  AppIndicator support (KDE, Cinnamon, XFCE; GNOME needs the AppIndicator extension, which
+  Fedora and Ubuntu ship). Without a tray the app keeps a small window instead.
+
+### 5b. macOS: what can and can't be done from here
+* The macOS code paths are written and type-checked here (volume via `osascript`, keep-awake
+  via `caffeinate`, optional `pmset` wake, menu-bar icon, login item).
+* **The .dmg cannot be built here.** Apple's build tools only run on a Mac, and Apple's SDK
+  licence only allows use on Apple hardware, so I won't cross-compile around it.
+* To build: on any Mac with Xcode Command Line Tools, run `npm run desktop:mac` (one command,
+  documented in `apps/desktop/README.md`). Or a free macOS runner on GitHub Actions, which
+  needs the code pushed to GitHub (your yes).
+* **Signing**: without an Apple Developer account ($99/year) the app is unsigned. It still
+  runs: right-click → Open the first time. Signed and notarized builds need that account.
+* Nothing macOS-specific is tested here; it needs a run on a real Mac.
 
 ## 6. iPhone (PWA) limits, stated plainly
 * iOS does not let web apps run in the background or play sound when closed. A PWA alarm on
@@ -178,8 +204,9 @@ every input; IPs stored only as salted hashes; no analytics or third-party track
 ## 10. Build, test, ship
 * Tests: core unit tests (schedule, DST, missions, policy), server API tests (auth, sync,
   links, rate limits, AI keys, WebSocket delivery), Rust unit tests on the same schedule
-  vectors, web component build, MCP tool tests against a live test server.
+  plan tests, web component build, MCP tool tests against a live test server.
 * Artifacts: Linux AppImage + RPM + DEB, Windows NSIS installer (+ portable exe),
-  server Docker image, PWA, Android debug APK.
+  macOS build script (the .dmg is built on a Mac), server Docker image, PWA, Android APK.
+  iPhone stays a web app (PWA): no App Store publishing.
 * Not done without Manan's yes: GitHub repo/push, public server deploy, store publishing,
   domain or hosting purchase.

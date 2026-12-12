@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DateTime } from 'luxon';
-import { makeAlarm, nextFire, upcoming, describeRepeat, formatCountdown, nextOccurrenceDate, patchAlarm, bedtimesFor } from '../src/index.js';
+import { makeAlarm, planOccurrences, nextFire, upcoming, describeRepeat, formatCountdown, nextOccurrenceDate, patchAlarm, bedtimesFor } from '../src/index.js';
 
 const at = (iso: string, zone: string) => DateTime.fromISO(iso, { zone }).toMillis();
 const fmt = (ms: number | null, zone: string) => (ms === null ? null : DateTime.fromMillis(ms, { zone }).toFormat("yyyy-LL-dd'T'HH:mm ZZ"));
@@ -84,5 +84,28 @@ describe('helpers', () => {
     const wake = at('2026-12-13T07:00', 'Asia/Kolkata');
     const [six] = bedtimesFor(wake);
     expect(fmt(six!.bedtime, 'Asia/Kolkata')).toBe('2026-12-12T21:45 +05:30');
+  });
+});
+
+describe('planOccurrences', () => {
+  const now = at('2026-12-12T05:00', 'Asia/Kolkata'); // Saturday
+  it('lists the next three occurrences of a repeating alarm in order', () => {
+    const a = makeAlarm({ time: '06:00', tz: 'Asia/Kolkata', repeat: [1, 3, 5] }, { id: 'r1' });
+    const p = planOccurrences([a], now);
+    expect(p.map((x) => fmt(x.at, 'Asia/Kolkata'))).toEqual(['2026-12-14T06:00 +05:30', '2026-12-16T06:00 +05:30', '2026-12-18T06:00 +05:30']);
+    expect(p[0]!.key).toBe(`r1@${p[0]!.at}`);
+  });
+  it('gives a one-time alarm a single entry and skips disabled ones', () => {
+    const once = makeAlarm({ time: '05:30', tz: 'Asia/Kolkata' }, { id: 'o1' });
+    const off = makeAlarm({ time: '05:30', tz: 'Asia/Kolkata', enabled: false }, { id: 'off' });
+    const p = planOccurrences([once, off], now);
+    expect(p).toHaveLength(1);
+    expect(fmt(p[0]!.at, 'Asia/Kolkata')).toBe('2026-12-12T05:30 +05:30');
+  });
+  it('sorts several alarms by time', () => {
+    const a = makeAlarm({ time: '09:00', tz: 'Asia/Kolkata', repeat: [0, 1, 2, 3, 4, 5, 6] }, { id: 'a' });
+    const b = makeAlarm({ time: '07:00', tz: 'Asia/Kolkata', repeat: [0, 1, 2, 3, 4, 5, 6] }, { id: 'b' });
+    const p = planOccurrences([a, b], now, 2);
+    expect(p.map((x) => x.alarmId)).toEqual(['b', 'a', 'b', 'a']);
   });
 });
