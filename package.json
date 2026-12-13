@@ -15,7 +15,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @jaago/core && npm run build -w @jaago/web && npm run build -w @jaago/server && npm run build -w @jaago/mcp",
-    "test": "npm test -w @jaago/core && npm test -w @jaago/server && npm test -w @jaago/mcp",
+    "test": "npm test -w @jaago/core && npm test -w @jaago/web && npm test -w @jaago/server && npm test -w @jaago/mcp",
     "sounds": "node sounds/generate.mjs",
     "desktop:linux": "npm run build:linux -w @jaago/desktop",
     "desktop:windows": "npm run build:windows -w @jaago/desktop",

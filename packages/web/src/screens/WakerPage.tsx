@@ -5,16 +5,11 @@ import { Api, ApiError, type PublicLink } from '../lib/api';
 import { load, save, remove } from '../lib/storage';
 import { BrandMark } from '../components/icons';
 import { defaultClock, fmtTime } from '../lib/format';
+import { pollEvery, wakeView } from '../lib/waker';
 
 /** The page a friend opens. It never shows the owner's alarms or devices, only what the link allows. */
 const client = new Api('');
 type Sent = { eventId: string; cancelToken: string; fireAt: number; kind: 'ring_now' | 'schedule'; status: string; shared: boolean };
-
-const STATUS_TEXT: Record<string, string> = {
-  pending: 'Sending…', delivered: 'Their alarm is ringing.', rung: 'Their alarm is ringing.', scheduled: 'Alarm set.',
-  snoozed: 'They hit snooze. It rings again in a few minutes.', dismissed: 'They’re up. Mission done.', missed: 'No answer. The alarm stopped by itself after 30 minutes.',
-  cancelled: 'Cancelled.', failed: 'None of their devices were reachable.',
-};
 
 export function WakerPage({ token }: { token: string }) {
   const clock = defaultClock();
@@ -36,15 +31,17 @@ export function WakerPage({ token }: { token: string }) {
 
   // Follow what happened, if the owner chose to share it.
   useEffect(() => {
-    if (!sent || !sent.shared || ['dismissed', 'missed', 'cancelled', 'failed'].includes(sent.status)) return;
-    const t = setInterval(async () => {
+    if (!sent || wakeView(sent, Date.now()).final) return;
+    const t = setTimeout(async () => {
       try {
         const s = await client.wakeStatus(token, sent.eventId, sent.cancelToken);
         const next = { ...sent, status: s.status, shared: s.statusShared };
         setSent(next); save(`waker:${token}`, next);
-      } catch { /* keep trying */ }
-    }, 5000);
-    return () => clearInterval(t);
+      } catch {
+        setSent({ ...sent }); // try again on the next round
+      }
+    }, pollEvery(sent, Date.now()));
+    return () => clearTimeout(t);
   }, [sent, token]);
 
   const fireAtFor = (hhmm: string, tz: string) => {
@@ -84,19 +81,24 @@ export function WakerPage({ token }: { token: string }) {
       <header className="waker-head"><BrandMark size={26} /><span>Jaago</span></header>
       {loadErr ? <div className="card waker-card"><h1>Link not working</h1><p className="hint">{loadErr}</p></div>
         : !info ? <div className="waker-loading"><Loader2 className="spin" /></div>
-        : sent ? (
+        : sent ? (() => {
+          const v = wakeView(sent, Date.now());
+          const when = DateTime.fromMillis(sent.fireAt).setZone(info.tz);
+          return (
           <div className="card waker-card">
-            <div className={`waker-status s-${sent.status}`}>{sent.status === 'dismissed' ? <Check /> : sent.status === 'cancelled' || sent.status === 'failed' ? <X /> : sent.kind === 'schedule' ? <Clock3 /> : <BellRing className="shake" />}</div>
+            <div className={`waker-status s-${sent.status} t-${v.tone}`}>{v.tone === 'done' ? <Check /> : v.tone === 'stopped' ? <X /> : v.upcoming ? <Clock3 /> : <BellRing className="shake" />}</div>
             <h1>{sent.kind === 'schedule' ? `Alarm for ${info.owner}` : `Waking ${info.owner}`}</h1>
-            <p className="waker-big">{sent.kind === 'schedule' && sent.status === 'scheduled' ? `${fmtTime(DateTime.fromMillis(sent.fireAt).setZone(info.tz).toFormat('HH:mm'), clock)} their time, ${DateTime.fromMillis(sent.fireAt).setZone(info.tz).toRelativeCalendar()}` : STATUS_TEXT[sent.status] ?? sent.status}</p>
+            <p className="waker-big">{v.upcoming ? `Set for ${fmtTime(when.toFormat('HH:mm'), clock)} their time, ${when.toRelativeCalendar()}.` : v.text}</p>
+            {v.upcoming && <p className="hint">It’s saved on their devices and rings with your name on it.</p>}
             {!sent.shared && <p className="hint">{info.owner} keeps whether they woke up private.</p>}
             {err && <p className="banner bad">{err}</p>}
             <div className="row">
-              {sent.kind === 'schedule' && sent.status === 'scheduled' && <button className="btn btn-quiet grow" onClick={() => void cancel()}>Cancel this alarm</button>}
+              {v.canCancel && <button className="btn btn-quiet grow" onClick={() => void cancel()}>Cancel this alarm</button>}
               <button className="btn btn-ghost grow" onClick={() => { remove(`waker:${token}`); setSent(null); setErr(null); }}>Done</button>
             </div>
           </div>
-        ) : !info.active ? (
+          );
+        })() : !info.active ? (
           <div className="card waker-card"><h1>This link has ended</h1><p className="hint">Ask {info.owner} for a new one.</p></div>
         ) : (
           <div className="card waker-card stack">
