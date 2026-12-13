@@ -6,6 +6,7 @@ import { openDb } from './db.js';
 import { buildApp } from './app.js';
 import { webPushSender } from './push.js';
 import { startScheduler } from './scheduler.js';
+import { startKeepAwake } from './keepawake.js';
 import { restoreSnapshot, snapshotPool, startSnapshots } from './snapshot.js';
 
 const env = process.env;
@@ -27,11 +28,15 @@ const cfg = {
 };
 const { app, ctx } = await buildApp({ db, cfg, push: webPushSender(db, cfg.vapidSubject), logger: true });
 const stop = startScheduler(ctx);
+// On a free host that sleeps (Render sets RENDER_EXTERNAL_URL), stay awake while an alarm is due soon.
+const keepAwakeUrl = env.KEEP_AWAKE_URL ?? env.RENDER_EXTERNAL_URL;
+const stopAwake = keepAwakeUrl && env.KEEP_AWAKE !== '0' ? startKeepAwake(db, keepAwakeUrl, { log: (m) => app.log.warn(m) }) : () => {};
 const snaps = pool ? startSnapshots(db, pool, 5000, (m) => app.log.error(m)) : null;
 await app.listen({ port, host: env.HOST ?? '0.0.0.0' });
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, async () => {
     stop();
+    stopAwake();
     ctx.hub.closeAll();
     await app.close();
     if (snaps && pool) { snaps.stop(); await snaps.flush(); await snaps.flush(); await pool.end(); }

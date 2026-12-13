@@ -32,6 +32,10 @@ and it only writes when something changes, so it stays well inside the limits.
 * The server sleeps after 15 minutes with nobody connected and wakes when someone opens the
   address or a wake link, which takes up to a minute. While a laptop or phone with Jaago is
   online it stays awake.
+* While any alarm is due within the next 12 hours, the server visits its own address every
+  10 minutes so it is awake to send the Web Push that rings an iPhone web app. With nothing
+  coming up it is allowed to sleep. Render's free plan gives 750 hours a month, enough for
+  one service that never sleeps. Set `KEEP_AWAKE=0` to turn this off.
 * Alarms always ring from the device itself. The server is only needed to sync, for wake
   links and for AI assistants.
 * Every push to `main` redeploys automatically.
