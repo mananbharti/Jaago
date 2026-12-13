@@ -33,9 +33,9 @@ test, "✗" = not possible or not allowed, with the reason.
 | Weather after waking (needs location) | ✓ | ◐ | ✓ | Morning briefing: weather from Open-Meteo for a city you pick (no GPS needed), next alarm, last night's sleep, your routine |
 | Motivational quotes / backgrounds | ✓ | ◐ | ✓ | Our own written lines on the ring screen |
 | "Prevent turn off" (Android Accessibility) | Hard mode ✓ | ✗ | ✗ | Desktop: can't quit while ringing, window stays on top, a killed app re-rings on restart. Android: not built — using Accessibility to block power-off is against Google Play policy |
-| Prevent uninstall (Device Admin) | ✗ | ✗ | ✗ | Deliberately left out: it is malware-like behaviour and against Play policy |
+| Prevent uninstall (strict mode, Device Admin) | ✗ | ✓ opt-in (v1.1) | ✗ | Off by default. The person turns it on and approves Android's own Device Admin screen. It asks for no policies, only blocks uninstalling, can't be switched off in Jaago within an hour of an alarm or while one rings, and switches itself off once no alarms are left. Android always allows switching it off in Settings > Device admin apps. Built and compiled, not yet tried on a real phone. Review Play policy before any Play Store listing |
 | Auto-stop if ignored | ✓ 30 min | ◐ | — | Alarmy stops after 3 h; we stop after 30 min and log it as missed |
-| Clock widget | tray shows next alarm ✓ | ✗ (not built in v1) | ✗ | |
+| Clock widget | tray shows next alarm ✓ | ✓ next-alarm widget (v1.1) | ✗ | Shows the next alarm's time, name and day; tap opens Jaago |
 | Video alarms / artist ringtones | ✗ | ✗ | ✗ | Licensed content we can't ship |
 
 What Jaago adds that Alarmy doesn't have:

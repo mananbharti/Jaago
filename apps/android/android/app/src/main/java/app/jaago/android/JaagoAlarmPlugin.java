@@ -64,7 +64,49 @@ public class JaagoAlarmPlugin extends Plugin {
             if (o != null) plan.add(Ring.fromJson(o));
         }
         Engine.setPlan(getContext(), plan);
+        Strict.enforce(getContext());
+        NextAlarmWidget.refresh(getContext());
         call.resolve();
+    }
+
+    // ---------- strict mode ----------
+
+    @PluginMethod
+    public void strictStatus(PluginCall call) {
+        Context c = getContext();
+        JSObject res = new JSObject();
+        boolean on = Strict.active(c);
+        Ring next = Strict.nextRing(c);
+        res.put("available", true);
+        res.put("on", on);
+        res.put("locked", on && Strict.guarded(c));
+        res.put("hasUpcoming", next != null);
+        res.put("nextAt", next == null ? null : next.at);
+        call.resolve(res);
+    }
+
+    /** Opens Android's own consent screen. The result arrives when the app resumes; the web side re-reads strictStatus. */
+    @PluginMethod
+    public void strictOn(PluginCall call) {
+        Context c = getContext();
+        if (Strict.active(c)) { call.resolve(); return; }
+        if (!Strict.hasUpcoming(c)) { call.reject("Set an alarm first. Strict mode only runs while an alarm is coming up."); return; }
+        Intent i = new Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, Strict.admin(c))
+                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        "While an alarm is coming up, Jaago can't be uninstalled until you switch this off in Settings. It reads and changes nothing, and switches itself off when no alarms are left.");
+        try {
+            getActivity().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("This phone doesn't offer that setting to apps.");
+        }
+    }
+
+    @PluginMethod
+    public void strictOff(PluginCall call) {
+        String why = Strict.turnOff(getContext());
+        if (why != null) call.reject(why); else call.resolve();
     }
 
     @PluginMethod

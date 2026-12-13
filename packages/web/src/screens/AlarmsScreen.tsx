@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, AlarmClockOff, MoonStar, TriangleAlert, Coffee } from 'lucide-react';
 import { DateTime } from 'luxon';
 import { describeNext, liveAlarms, quickNap, useStore } from '../lib/store';
+import { firstName, greeting } from '../lib/personal';
 import { useNow } from '../lib/hooks';
 import { cyclesText, splitTime, hhmmFromMs, relDay } from '../lib/format';
 import { AlarmCard } from '../components/AlarmCard';
@@ -15,7 +16,10 @@ export function AlarmsScreen({ onNightstand }: { onNightstand: () => void }) {
   const clock = useStore((s) => s.settings.clock);
   const naps = useStore((s) => s.settings.naps);
   const missed = useStore((s) => s.missed);
+  const callMe = useStore((s) => s.settings.callMe);
+  const account = useStore((s) => s.session?.displayName);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
+  useEffect(() => { const f = () => setEditing('new'); addEventListener('jaago:new-alarm', f); return () => removeEventListener('jaago:new-alarm', f); }, []);
 
   const list = useMemo(() => liveAlarms().sort((a, b) => a.time.localeCompare(b.time) || a.label.localeCompare(b.label)), [alarms]);
   const next = describeNext(now);
@@ -25,7 +29,7 @@ export function AlarmsScreen({ onNightstand }: { onNightstand: () => void }) {
   return (
     <div className="page">
       <div className="home-top">
-        <span>{DateTime.fromMillis(now).toFormat('cccc, d LLLL')}</span>
+        <span className="home-greet"><strong>{greeting(DateTime.fromMillis(now).hour, firstName(callMe, account))}</strong><span>{DateTime.fromMillis(now).toFormat('cccc, d LLLL')}</span></span>
         <span className={`conn ${conn}`} title={conn === 'local' ? 'Alarms are kept on this device only' : undefined}>
           <i aria-hidden="true" />
           {conn === 'online' ? 'Synced' : conn === 'connecting' ? 'Connecting' : conn === 'offline' ? 'Offline, will sync' : 'On this device'}
@@ -77,7 +81,8 @@ export function AlarmsScreen({ onNightstand }: { onNightstand: () => void }) {
         <div className="empty card">
           <AlarmClockOff />
           <strong>Nothing set yet</strong>
-          Your first alarm takes about ten seconds.
+          <span>Your first alarm takes about ten seconds.</span>
+          <button className="btn btn-primary" style={{ marginTop: 6 }} onClick={() => setEditing('new')}><Plus />Set an alarm</button>
         </div>
       ) : (
         <div className="alarm-list">

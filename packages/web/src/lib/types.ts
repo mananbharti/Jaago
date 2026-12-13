@@ -19,6 +19,10 @@ export interface Settings {
   onboarded: boolean;
   /** Seconds a person must keep the ring screen open before snooze unlocks (soft anti-snooze). */
   snoozeDelaySeconds: number;
+  /** What Jaago calls them in greetings. '' = their account name, if any. */
+  callMe: string;
+  accent: string;
+  theme: 'night' | 'black';
 }
 
 export interface SessionInfo { token: string; deviceId: string; userId: string; username: string; displayName: string; tz: string; wakesPausedUntil: number | null }

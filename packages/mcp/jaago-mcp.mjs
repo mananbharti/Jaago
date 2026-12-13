@@ -7,7 +7,7 @@
 
 const URL_BASE = (process.env.JAAGO_URL || '').replace(/\/+$/, '');
 const KEY = process.env.JAAGO_KEY || '';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 const DAYS = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };

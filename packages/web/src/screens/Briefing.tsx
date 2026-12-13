@@ -6,23 +6,8 @@ import { weatherFor } from '../lib/weather';
 import { lineFor } from '../lib/lines';
 import { useAsync } from '../lib/hooks';
 import { fmtMs, spokenDuration } from '../lib/format';
-import type { RingLog } from '../lib/types';
-
-/** Days in a row (ending today) with at least one alarm dismissed and no failed wake-up check. */
-export function wakeStreak(history: RingLog[], now = Date.now()): number {
-  const good = new Set<string>();
-  const bad = new Set<string>();
-  for (const h of history) {
-    if (h.source === 'test') continue;
-    const d = DateTime.fromMillis(h.rangAt).toISODate()!;
-    if (h.outcome === 'dismissed' && h.wakeCheck !== 'failed') good.add(d); else if (h.outcome === 'missed' || h.wakeCheck === 'failed') bad.add(d);
-  }
-  let n = 0;
-  let d = DateTime.fromMillis(now).startOf('day');
-  if (!good.has(d.toISODate()!)) d = d.minus({ days: 1 });
-  while (good.has(d.toISODate()!) && !bad.has(d.toISODate()!)) { n++; d = d.minus({ days: 1 }); }
-  return n;
-}
+import { wakeStreak } from '../lib/stats';
+import { firstName, greeting } from '../lib/personal';
 
 export function Briefing() {
   const b = useStore((s) => s.briefing)!;
@@ -35,7 +20,8 @@ export function Briefing() {
   const weather = useAsync(() => (settings.city ? weatherFor(settings.city) : Promise.resolve(null)), [settings.city?.lat, settings.city?.lon]);
   const streak = useMemo(() => wakeStreak(history), [history]);
   const hour = DateTime.now().hour;
-  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const account = useStore((s) => s.session?.displayName);
+  const greet = greeting(hour < 5 ? 5 : hour, firstName(settings.callMe, account));
   const allDone = settings.routine.length > 0 && settings.routine.every((r) => done.has(r.id));
 
   return (

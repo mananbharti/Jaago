@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strict mode asks for no device policies. Being an active admin only blocks uninstalling until it is switched off. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

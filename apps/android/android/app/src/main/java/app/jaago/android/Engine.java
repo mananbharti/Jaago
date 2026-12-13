@@ -239,6 +239,8 @@ public final class Engine {
             begin(c, next);
             emit(next);
         }
+        Strict.enforce(c);
+        NextAlarmWidget.refresh(c);
     }
 
     /** After a reboot or a crash: bring back a ring that was still going, or clear a stale one. */

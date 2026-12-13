@@ -28,6 +28,30 @@
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
 
+        <receiver android:name=".NextAlarmWidget" android:exported="false" android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_info" />
+        </receiver>
+
+        <!-- Strict mode (opt-in): an admin with no policies, so Android won't uninstall Jaago until it is switched off. -->
+        <receiver
+            android:name=".StrictAdmin"
+            android:description="@string/strict_admin_description"
+            android:exported="true"
+            android:label="@string/strict_admin_label"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/strict_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

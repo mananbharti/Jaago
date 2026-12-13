@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
-import { AlarmClockPlus, Mic, MoonStar, Pause, Play, Trash2, Volume2 } from 'lucide-react';
+import { AlarmClockPlus, Flame, Mic, MoonStar, Pause, Play, Trash2, Volume2 } from 'lucide-react';
 import { bedtimesFor, wakeTimesFor } from '@jaago/core';
 import { createAlarm, describeNext, toast, useStore } from '../lib/store';
 import { SLEEP_SOUNDS, deleteNight, nightLogs, nightRecorder, sleepPlayer, NightRecorder, type NightLog, type SleepSoundId } from '../lib/sleep';
@@ -10,6 +10,7 @@ import { useNow } from '../lib/hooks';
 import { Range, Section, Seg } from '../components/ui';
 import { TimeWheel } from '../components/TimeWheel';
 import type { RingLog } from '../lib/types';
+import { wakeStats } from '../lib/stats';
 
 const TIMERS = [{ value: 15, label: '15 min' }, { value: 30, label: '30 min' }, { value: 60, label: '1 h' }, { value: 0, label: 'All night' }];
 
@@ -23,6 +24,7 @@ export function SleepScreen({ onNightstand }: { onNightstand: () => void }) {
       </button>
       <BedtimeCalculator />
       <SleepSounds />
+      <WakeStatsCard />
       <WakeReport />
       <Nights />
     </div>
@@ -105,6 +107,42 @@ function SleepSounds() {
         <div className="row"><Volume2 className="muted-icon" /><Range label="Sleep sound volume" value={vol} min={0.05} max={1} step={0.05} onChange={(v) => { setVol(v); p.setVolume(v); }} /></div>
         <Seg label="Stop after" value={timer} onChange={setTimer} options={TIMERS} />
         <p className="hint">Sounds fade out over the last minute. They are made on this device, so they work offline.</p>
+      </div>
+    </Section>
+  );
+}
+
+const DAY_TEXT = { ontime: 'up without snoozing', snoozed: 'snoozed', missed: 'missed' } as const;
+
+/** Streak, on-time share and how long stopping the alarm takes, over the last 30 days. */
+function WakeStatsCard() {
+  const history = useStore((s) => s.history);
+  const now = useNow(60_000);
+  const s = useMemo(() => wakeStats(history, now), [history, Math.floor(now / 3_600_000)]);
+  if (!s.mornings) {
+    return (
+      <Section title="Wake-up stats">
+        <div className="card empty-mini"><Flame /><p className="hint">Your streak and stats start after the first alarm you stop. Test alarms don’t count.</p></div>
+      </Section>
+    );
+  }
+  const mins = s.medianToStopMs === null ? null : s.medianToStopMs / 60_000;
+  return (
+    <Section title="Wake-up stats" aside={<span className="hint">Last 30 days</span>}>
+      <div className="card stats">
+        <div className="stats-grid">
+          <div className="stat"><span className="stat-num num"><Flame className={s.streak ? 'lit' : ''} />{s.streak}</span><span className="stat-label">day streak{s.bestStreak > s.streak ? `, best ${s.bestStreak}` : ''}</span></div>
+          <div className="stat"><span className="stat-num num">{Math.round(s.onTimeRate * 100)}%</span><span className="stat-label">mornings without snooze</span></div>
+          <div className="stat"><span className="stat-num num">{mins === null ? '–' : mins < 1 ? `${Math.round(mins * 60)}s` : `${mins.toFixed(mins < 10 ? 1 : 0)}m`}</span><span className="stat-label">to stop the alarm</span></div>
+        </div>
+        <div className="strip" aria-label="The last 14 days">
+          {s.strip.map((d, i) => {
+            const date = DateTime.fromMillis(now).startOf('day').minus({ days: s.strip.length - 1 - i });
+            const label = `${date.toFormat('ccc d LLL')}: ${d ? DAY_TEXT[d.state] : 'no alarm'}`;
+            return <span key={i} className={`strip-day ${d?.state ?? 'none'}`} title={label} aria-label={label} />;
+          })}
+        </div>
+        <div className="strip-key hint"><span><i className="strip-day ontime" />On time</span><span><i className="strip-day snoozed" />Snoozed</span><span><i className="strip-day missed" />Missed</span></div>
       </div>
     </Section>
   );

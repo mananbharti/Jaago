@@ -1,6 +1,6 @@
 {
   "name": "@jaago/mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Jaago connector for AI assistants (Model Context Protocol, stdio). One file, no dependencies.",
   "type": "module",
   "bin": { "jaago-mcp": "./jaago-mcp.mjs" },

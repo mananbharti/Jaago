@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AlarmClock, Link2, MoonStar, UserRound } from 'lucide-react';
 import { useStore } from './lib/store';
+import { applyLook } from './lib/personal';
+import { Dialogs } from './components/Dialogs';
 import { Toasts } from './components/ui';
 import { BrandMark } from './components/icons';
 import { AlarmsScreen } from './screens/AlarmsScreen';
@@ -30,6 +32,9 @@ export function App() {
   const briefing = useStore((s) => s.briefing);
   const briefingOn = useStore((s) => s.settings.briefing);
   const onboarded = useStore((s) => s.settings.onboarded);
+  const accent = useStore((s) => s.settings.accent);
+  const theme = useStore((s) => s.settings.theme);
+  useEffect(() => applyLook(document.documentElement, accent, theme), [accent, theme]);
 
   useEffect(() => { const f = () => setTabState(fromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const setTab = (t: Tab) => { history.replaceState(null, '', t === 'alarms' ? location.pathname : `#${t}`); setTabState(t); document.querySelector('.main')?.scrollTo(0, 0); };
@@ -56,6 +61,7 @@ export function App() {
         {tab === 'you' && <YouScreen authOpen={authOpen} setAuthOpen={setAuthOpen} />}
       </main>
       {overlay}
+      <Dialogs />
       <Toasts />
     </div>
   );

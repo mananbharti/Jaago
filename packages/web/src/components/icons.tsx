@@ -1,5 +1,5 @@
 import {
-  Calculator, Keyboard, Grid3x3, Palette, QrCode, Camera, Vibrate, Footprints, PersonStanding,
+  Calculator, Keyboard, Grid3x3, Palette, QrCode, Camera, Vibrate, Footprints, PersonStanding, GraduationCap,
   type LucideIcon,
 } from 'lucide-react';
 import type { MissionType } from '@jaago/core';
@@ -9,6 +9,7 @@ export const MISSION_META: Record<MissionType, { icon: LucideIcon; name: string;
   typing: { icon: Keyboard, name: 'Typing', verb: 'Type', blurb: 'Copy a sentence exactly, typos count.', unit: 'sentence' },
   memory: { icon: Grid3x3, name: 'Memory', verb: 'Repeat', blurb: 'Watch tiles light up, then tap them back.', unit: 'round' },
   tiles: { icon: Palette, name: 'Odd tile', verb: 'Find', blurb: 'Spot the one tile with a different shade.', unit: 'round' },
+  quiz: { icon: GraduationCap, name: 'My questions', verb: 'Answer', blurb: 'Answer questions you wrote, like exam formulas.', unit: 'question' },
   qr: { icon: QrCode, name: 'Scan a code', verb: 'Scan', blurb: 'Walk to a QR or barcode you put in another room.', unit: 'scan', needs: 'camera' },
   photo: { icon: Camera, name: 'Photo', verb: 'Snap', blurb: 'Photograph the spot you registered, like the sink.', unit: 'photo', needs: 'camera' },
   shake: { icon: Vibrate, name: 'Shake', verb: 'Shake', blurb: 'Shake the phone hard, many times.', unit: 'shake', needs: 'motion' },

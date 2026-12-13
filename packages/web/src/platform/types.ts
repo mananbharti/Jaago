@@ -56,5 +56,7 @@ export interface Platform {
   storeSound?(id: string, data: ArrayBuffer): Promise<void>;
   desktop?: { get(): Promise<DesktopSettings>; set(s: DesktopSettings): Promise<DesktopSettings> };
   checks?(): Promise<SystemCheck[]>;
+  /** Android only: block uninstalling while an alarm is coming up. */
+  strict?: { status(): Promise<import('../lib/strict').StrictStatus>; on(): Promise<void>; off(): Promise<void> };
   fixCheck?(id: string): Promise<void>;
 }

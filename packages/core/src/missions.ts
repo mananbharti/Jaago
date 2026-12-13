@@ -103,3 +103,39 @@ export function tileColor(p: TilesProblem, i: number): string {
 export function checkTile(p: TilesProblem, tapped: number): boolean {
   return tapped === p.odd;
 }
+
+// ---------- Quiz: the person's own questions ----------
+
+/** Lower case, no accents, no punctuation or spaces, so "F = m·a" and "f=ma" match. Digits and letters only. */
+export function normalizeQuiz(s: string): string {
+  return s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/×|\*|·|⋅/g, '').replace(/[^\p{L}\p{N}.]+/gu, '').replace(/\.(?!\d)/g, '');
+}
+
+/** True if the reply matches any accepted answer ("|" separates them). Numbers compare by value, so 9.80 = 9.8. */
+export function checkQuizAnswer(answer: string, reply: string): boolean {
+  const r = normalizeQuiz(reply);
+  if (!r) return false;
+  return answer.split('|').some((alt) => {
+    const a = normalizeQuiz(alt);
+    if (!a) return false;
+    if (a === r) return true;
+    const na = Number(a), nr = Number(r);
+    return /^-?\d*\.?\d+$/.test(a) && /^-?\d*\.?\d+$/.test(r) && Number.isFinite(na) && na === nr;
+  });
+}
+
+/** Question order for one ring: every question once before any repeats, no immediate repeat. */
+export function quizOrder(count: number, rng: Rng): number[] {
+  const idx = Array.from({ length: count }, (_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = randInt(rng, 0, i);
+    [idx[i], idx[j]] = [idx[j]!, idx[i]!];
+  }
+  return idx;
+}
+
+/** The first accepted answer, for showing after a wrong reply. */
+export function quizDisplayAnswer(answer: string): string {
+  return answer.split('|')[0]!.trim();
+}

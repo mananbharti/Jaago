@@ -9,6 +9,7 @@ import { load, save } from '../lib/storage';
 import { useAsync, useNow } from '../lib/hooks';
 import { fmtMs, fmtTime, localZone, relDay } from '../lib/format';
 import { Row, Section, Seg, Sheet, Stepper, Switch, copyText } from '../components/ui';
+import { askConfirm } from '../components/Dialogs';
 
 /** The server keeps only a hash of each link's secret, so the full link lives on the device that made it. */
 const urls = () => load<Record<string, string>>('linkUrls', {});
@@ -50,11 +51,11 @@ function Friends() {
     catch (e) { toast((e as Error).message, { tone: 'bad' }); }
   };
   const rotate = async (l: WakeLink) => {
-    if (!confirm(`Make a new link for “${l.policy.label}”? The old link stops working.`)) return;
+    if (!(await askConfirm({ title: 'Make a new link?', body: `The old link for “${l.policy.label}” stops working, and you’ll need to share the new one.`, ok: 'Make new link' }))) return;
     try { const r = await api().rotateLink(l.id); rememberUrl(l.id, r.url); setShare(r); links.reload(); } catch (e) { toast((e as Error).message, { tone: 'bad' }); }
   };
   const revoke = async (l: WakeLink) => {
-    if (!confirm(`Delete “${l.policy.label}”? Anyone with this link can no longer wake you.`)) return;
+    if (!(await askConfirm({ title: `Delete “${l.policy.label}”?`, body: 'Anyone with this link can no longer wake you. Wakes already scheduled through it are cancelled.', ok: 'Delete link', danger: true }))) return;
     try { await api().revokeLink(l.id); links.reload(); toast('Link deleted'); } catch (e) { toast((e as Error).message, { tone: 'bad' }); }
   };
   const openShare = (l: WakeLink) => {

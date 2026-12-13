@@ -1,4 +1,5 @@
 import type { NativeRing, Platform, SystemCheck } from './types';
+import type { StrictStatus } from '../lib/strict';
 
 interface JaagoAlarmPlugin {
   setPlan(o: { plan: NativeRing[] }): Promise<void>;
@@ -10,6 +11,9 @@ interface JaagoAlarmPlugin {
   checks(): Promise<{ checks: SystemCheck[] }>;
   fixCheck(o: { id: string }): Promise<void>;
   setCloud(o: { server: string; token: string | null }): Promise<void>;
+  strictStatus(): Promise<StrictStatus>;
+  strictOn(): Promise<void>;
+  strictOff(): Promise<void>;
   addListener(ev: 'ring', fn: (r: NativeRing) => void): Promise<unknown>;
 }
 
@@ -42,6 +46,11 @@ export class AndroidPlatform implements Platform {
   }
   async checks() { return (await this.p.checks()).checks; }
   fixCheck(id: string) { return this.p.fixCheck({ id }); }
+  strict = {
+    status: () => this.p.strictStatus(),
+    on: () => this.p.strictOn(),
+    off: () => this.p.strictOff(),
+  };
   /** The native service keeps its own connection so friends can ring the phone with the app closed. */
   setCloud(server: string, token: string | null) { return this.p.setCloud({ server, token }); }
 }

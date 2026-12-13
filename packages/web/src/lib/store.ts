@@ -48,6 +48,9 @@ export const DEFAULT_SETTINGS: Settings = {
   naps: [10, 20, 30],
   onboarded: false,
   snoozeDelaySeconds: 0,
+  callMe: '',
+  accent: 'ember',
+  theme: 'night',
 };
 
 let state: State = {
@@ -87,7 +90,7 @@ export function subscribe(fn: () => void): () => void {
 }
 
 export function useStore<T>(sel: (s: State) => T): T {
-  return useSyncExternalStore(subscribe, () => sel(state));
+  return useSyncExternalStore(subscribe, () => sel(state), () => sel(state));
 }
 
 // ---------- toasts ----------

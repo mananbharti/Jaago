@@ -18,6 +18,8 @@ public class BootReceiver extends BroadcastReceiver {
             case "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED":
                 Engine.restore(context);
                 Engine.schedule(context);
+                Strict.enforce(context);
+                NextAlarmWidget.refresh(context);
                 CloudService.startIfSignedIn(context);
                 break;
             default:

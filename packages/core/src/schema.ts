@@ -6,7 +6,7 @@ export const ISODate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
   .refine((s) => DateTime.fromISO(s).isValid, 'Not a real date');
 export const TimeZone = z.string().min(1).max(64).refine((z) => IANAZone.isValidZone(z), 'Unknown time zone');
 
-export const MISSION_TYPES = ['math', 'typing', 'memory', 'tiles', 'qr', 'photo', 'shake', 'steps', 'squat'] as const;
+export const MISSION_TYPES = ['math', 'typing', 'memory', 'tiles', 'quiz', 'qr', 'photo', 'shake', 'steps', 'squat'] as const;
 /** Missions that need a camera or motion sensors. */
 export const CAMERA_MISSIONS = ['qr', 'photo'] as const;
 export const MOTION_MISSIONS = ['shake', 'steps', 'squat'] as const;
@@ -21,6 +21,15 @@ export const SnoozeSchema = z.object({
   shrink: z.boolean().default(false),
 });
 
+/** One of the person's own questions for the quiz mission, like an exam formula. */
+export const QuizItemSchema = z.object({
+  q: z.string().trim().min(1, 'Write a question').max(140),
+  /** Accepted answers, separated by "|" (for example "F = ma|ma"). */
+  a: z.string().trim().min(1, 'Write the answer').max(60),
+});
+export type QuizItem = z.infer<typeof QuizItemSchema>;
+export const QUIZ_MAX_QUESTIONS = 20;
+
 export const MissionSchema = z.object({
   type: MissionType,
   /** 1 easy … 4 brutal (math, typing, memory, tiles, shake strength). */
@@ -29,7 +38,12 @@ export const MissionSchema = z.object({
   amount: z.number().int().min(1).max(500).default(3),
   /** qr: the code's text; photo: id of the registered reference photo. */
   target: z.string().max(500).nullable().default(null),
+  /** quiz: the person's own questions. Unused by other missions. */
+  questions: z.array(QuizItemSchema).max(QUIZ_MAX_QUESTIONS).optional(),
 }).superRefine((m, ctx) => {
+  const qs = m.questions?.length ?? 0;
+  if (m.type === 'quiz' && qs === 0) ctx.addIssue({ code: 'custom', message: 'The quiz mission needs at least one question' });
+  if (m.type === 'quiz' && qs > 0 && m.amount > qs) ctx.addIssue({ code: 'custom', message: 'Ask at most as many questions as you wrote' });
   if ((m.type === 'qr' || m.type === 'photo') && !m.target) ctx.addIssue({ code: 'custom', message: `The ${m.type} mission needs a registered ${m.type === 'qr' ? 'code' : 'photo'}` });
   const max = m.type === 'steps' ? 500 : m.type === 'shake' ? 200 : m.type === 'squat' ? 50 : 10;
   if (m.amount > max) ctx.addIssue({ code: 'custom', message: `At most ${max} for ${m.type}` });

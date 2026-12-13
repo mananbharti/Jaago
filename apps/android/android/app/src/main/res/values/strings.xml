@@ -4,4 +4,8 @@
     <string name="title_activity_main">Jaago</string>
     <string name="package_name">app.jaago.android</string>
     <string name="custom_url_scheme">app.jaago.android</string>
+    <string name="strict_admin_label">Jaago strict mode</string>
+    <string name="strict_admin_description">Stops Jaago from being uninstalled while you have an alarm coming up, so you can\'t delete it to escape. It reads and changes nothing on your phone, and switches itself off when no alarms are left.</string>
+    <string name="widget_label">Next alarm</string>
+    <string name="widget_description">Your next Jaago alarm at a glance.</string>
 </resources>

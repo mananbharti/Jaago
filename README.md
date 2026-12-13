@@ -5,12 +5,19 @@ Friends can wake you with a link you control, and AI assistants can set your ala
 
 | Piece | Where | Status |
 |---|---|---|
-| Alarm engine (shared rules) | `packages/core` | 43 tests |
-| Sync and wake-link server | `packages/server` | 21 tests |
-| App screens (web, iPhone, laptop, Android) | `packages/web` | 12 browser tests |
+| Alarm engine (shared rules) | `packages/core` | 49 tests |
+| Sync and wake-link server | `packages/server` | 23 tests |
+| App screens (web, iPhone, laptop, Android) | `packages/web` | 23 unit tests, 12 browser tests |
 | AI assistant connector (MCP) | `packages/mcp` | 5 tests |
 | Laptop app (Tauri) | `apps/desktop` | Windows, Linux and macOS built by GitHub Actions |
 | Android app (Capacitor + native engine) | `apps/android` | Built by GitHub Actions |
+
+What it does: missions to stop the alarm (maths, typing, memory, odd tile, your own questions, QR or
+barcode scan, photo, shake, walk, squats), alarm sounds including your own files and recorded voice
+clips, a gentle volume ramp, anti-snooze, a wake-up check after you stop it, friends' wake links,
+morning briefing, wake-up stats and streaks, Nightstand mode with sleep sounds and snore recording,
+your name, accent colour and a black theme, and on Android a next-alarm widget and an opt-in strict
+mode that blocks uninstalling while an alarm is coming up.
 
 Docs: `docs/PLAN.md` (research, features, limits), `docs/DESIGN.md` (why it looks the way it
 does), `docs/API.md` (REST and MCP), `docs/DEPLOY.md` (free hosting).

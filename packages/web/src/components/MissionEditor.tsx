@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, Check, Camera as CameraIcon, RotateCcw } from 'lucide-react';
-import { MISSION_TYPES, mathProblem, seededRng, typingProblem, type Mission, type MissionType } from '@jaago/core';
+import { ChevronLeft, Check, Camera as CameraIcon, RotateCcw, Plus, Trash2 } from 'lucide-react';
+import { MISSION_TYPES, QUIZ_MAX_QUESTIONS, mathProblem, seededRng, typingProblem, type Mission, type MissionType, type QuizItem } from '@jaago/core';
 import { Sheet, Seg, Stepper } from './ui';
 import { DIFFICULTY, MISSION_META } from './icons';
 import { CameraView, captureRef, decodeBarcode, decodeQr, hasCamera, refPhoto, refPhotos, saveRefPhoto } from '../missions/camera';
@@ -8,12 +8,14 @@ import { platform } from '../platform';
 
 const AMOUNT: Record<MissionType, { min: number; max: number; step: number; def: number }> = {
   math: { min: 1, max: 10, step: 1, def: 3 }, typing: { min: 1, max: 5, step: 1, def: 2 }, memory: { min: 1, max: 6, step: 1, def: 3 },
-  tiles: { min: 1, max: 10, step: 1, def: 4 }, qr: { min: 1, max: 1, step: 1, def: 1 }, photo: { min: 1, max: 1, step: 1, def: 1 },
+  tiles: { min: 1, max: 10, step: 1, def: 4 }, quiz: { min: 1, max: 10, step: 1, def: 1 }, qr: { min: 1, max: 1, step: 1, def: 1 }, photo: { min: 1, max: 1, step: 1, def: 1 },
   shake: { min: 10, max: 200, step: 10, def: 40 }, steps: { min: 10, max: 500, step: 10, def: 60 }, squat: { min: 5, max: 50, step: 5, def: 15 },
 };
 
 export function defaultMission(type: MissionType): Mission {
-  return { type, difficulty: 2, amount: AMOUNT[type].def, target: null };
+  return type === 'quiz'
+    ? { type, difficulty: 2, amount: 1, target: null, questions: [] }
+    : { type, difficulty: 2, amount: AMOUNT[type].def, target: null };
 }
 
 function example(m: Mission): string | null {
@@ -69,7 +71,9 @@ export function MissionEditor({ initial, onSave, onClose, onRemove }: { initial:
   const ex = example(m);
   const note = fallbackNote(m.type);
   const photo = m.type === 'photo' ? refPhoto(m.target) : null;
-  const canSave = (m.type !== 'qr' && m.type !== 'photo') || !!m.target;
+  const questions = m.questions ?? [];
+  const canSave = m.type === 'quiz' ? questions.length > 0 : (m.type !== 'qr' && m.type !== 'photo') || !!m.target;
+  const amountMax = m.type === 'quiz' ? Math.max(1, Math.min(a.max, questions.length)) : a.max;
   const hasDifficulty = ['math', 'typing', 'memory', 'tiles', 'shake'].includes(m.type);
 
   return (
@@ -89,10 +93,14 @@ export function MissionEditor({ initial, onSave, onClose, onRemove }: { initial:
           </div>
         )}
 
-        {a.max > 1 && (
+        {m.type === 'quiz' && (
+          <QuizQuestions items={questions} onChange={(qs) => setM({ ...m, questions: qs, amount: Math.max(1, Math.min(m.amount, qs.length || 1)) })} />
+        )}
+
+        {amountMax > 1 && (
           <div className="row between">
             <span className="label">How many {meta.unit}s</span>
-            <Stepper label={`${meta.unit}s`} value={m.amount} min={a.min} max={a.max} step={a.step} onChange={(v) => setM({ ...m, amount: v })} />
+            <Stepper label={`${meta.unit}s`} value={Math.min(m.amount, amountMax)} min={a.min} max={amountMax} step={a.step} onChange={(v) => setM({ ...m, amount: v })} />
           </div>
         )}
 
@@ -150,10 +158,46 @@ export function MissionEditor({ initial, onSave, onClose, onRemove }: { initial:
 
         <div className="row" style={{ marginTop: 6 }}>
           {onRemove && <button className="btn btn-danger" onClick={onRemove}>Remove</button>}
-          <button className="btn btn-primary grow" disabled={!canSave} onClick={() => onSave(m)}>{canSave ? 'Use this mission' : m.type === 'qr' ? 'Scan or type a code first' : 'Take a photo first'}</button>
+          <button className="btn btn-primary grow" disabled={!canSave} onClick={() => onSave(m)}>{canSave ? 'Use this mission' : m.type === 'quiz' ? 'Add a question first' : m.type === 'qr' ? 'Scan or type a code first' : 'Take a photo first'}</button>
         </div>
       </div>
     </Sheet>
+  );
+}
+
+/** The person's own questions. Each needs a question and an answer; "|" separates other accepted answers. */
+function QuizQuestions({ items, onChange }: { items: QuizItem[]; onChange: (items: QuizItem[]) => void }) {
+  const [q, setQ] = useState('');
+  const [a, setA] = useState('');
+  const full = items.length >= QUIZ_MAX_QUESTIONS;
+  const add = () => {
+    if (!q.trim() || !a.trim() || full) return;
+    onChange([...items, { q: q.trim().slice(0, 140), a: a.trim().slice(0, 60) }]);
+    setQ(''); setA('');
+  };
+  return (
+    <div className="stack">
+      <div className="label">Your questions{items.length ? ` (${items.length} of ${QUIZ_MAX_QUESTIONS})` : ''}</div>
+      {items.length === 0 && <p className="hint" style={{ margin: 0 }}>Add things you want in your head first thing, like a formula before an exam. A wrong answer shows the right one and asks another question.</p>}
+      {items.length > 0 && (
+        <ul className="quiz-list">
+          {items.map((it, i) => (
+            <li key={i} className="quiz-item">
+              <div className="grow"><strong>{it.q}</strong><span className="mono">{it.a.split('|').join(' or ')}</span></div>
+              <button className="icon-btn" aria-label={`Delete question ${i + 1}`} onClick={() => onChange(items.filter((_, k) => k !== i))}><Trash2 /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {full ? <p className="hint" style={{ margin: 0 }}>That’s the most one alarm can hold. Delete one to add another.</p> : (
+        <form className="quiz-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <label className="field"><span>Question</span><input className="input" value={q} maxLength={140} onChange={(e) => setQ(e.target.value)} placeholder="Newton’s second law?" /></label>
+          <label className="field"><span>Answer</span><input className="input" value={a} maxLength={60} onChange={(e) => setA(e.target.value)} placeholder="F = ma" autoCapitalize="off" /></label>
+          <p className="hint" style={{ margin: 0 }}>Spaces, capitals and symbols like × don’t count. To accept more than one answer, separate them with |, like 9.8|9.81.</p>
+          <button className="btn btn-quiet" disabled={!q.trim() || !a.trim()}><Plus />Add question</button>
+        </form>
+      )}
+    </div>
   );
 }
 

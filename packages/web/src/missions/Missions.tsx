@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Delete, CornerDownLeft } from 'lucide-react';
 import {
-  checkAnswer, checkTile, cryptoRng, mathProblem, memoryProblem, shakeThreshold, similarity, tileColor, tilesProblem, typingProblem, typingProgress,
+  checkAnswer, checkTile, checkQuizAnswer, quizDisplayAnswer, quizOrder, cryptoRng, mathProblem, memoryProblem, shakeThreshold, similarity, tileColor, tilesProblem, typingProblem, typingProgress,
   ShakeCounter, StepCounter, SquatCounter, PHOTO_MATCH_THRESHOLD, normalizeTyping, type Mission, type MotionSample,
 } from '@jaago/core';
 import { CameraView, decodeBarcode, decodeQr, hasCamera, refPhoto } from './camera';
@@ -18,6 +18,7 @@ export function resolveMission(m: Mission): { mission: Mission; note: string | n
   if (meta.needs === 'motion' && !('DeviceMotionEvent' in window && /Android|iPhone|iPad/i.test(navigator.userAgent)))
     return { mission: HARD_MATH, note: `${meta.name} needs a phone, so this is a hard math mission instead.` };
   if (meta.needs === 'camera' && !hasCamera()) return { mission: HARD_MATH, note: 'No camera here, so this is a hard math mission instead.' };
+  if (m.type === 'quiz' && !m.questions?.length) return { mission: HARD_MATH, note: 'This quiz has no questions, so this is a hard math mission instead.' };
   if (m.type === 'photo' && !refPhoto(m.target)) return { mission: HARD_MATH, note: 'The reference photo is on another device, so this is a hard math mission instead.' };
   return { mission: m, note: null };
 }
@@ -28,6 +29,7 @@ export function MissionView(p: MissionProps) {
     case 'typing': return <TypingMission {...p} />;
     case 'memory': return <MemoryMission {...p} />;
     case 'tiles': return <TilesMission {...p} />;
+    case 'quiz': return <QuizMission {...p} />;
     case 'qr': return <QrMission {...p} />;
     case 'photo': return <PhotoMission {...p} />;
     default: return <MotionMission {...p} />;
@@ -110,6 +112,49 @@ function TypingMission({ mission, onProgress, onDone }: MissionProps) {
       <p className="m-phrase"><span className="good">{good}</span>{p.phrase.slice(good.length)}</p>
       <textarea ref={input} className="input m-type" value={v} rows={3} onChange={(e) => change(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Type the sentence exactly" onPaste={(e) => e.preventDefault()} />
       <div className="m-bar"><i style={{ width: `${prog * 100}%` }} /></div>
+    </div>
+  );
+}
+
+// ---------- Quiz: the person's own questions ----------
+function QuizMission({ mission, onProgress, onDone }: MissionProps) {
+  const qs = mission.questions ?? [];
+  const order = useMemo(() => quizOrder(qs.length, cryptoRng()), [qs.length]);
+  const [solved, setSolved] = useState(0);
+  const [turn, setTurn] = useState(0);
+  const [v, setV] = useState('');
+  const [missed, setMissed] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!missed) input.current?.focus(); }, [turn, missed]);
+  const item = qs[order[turn % order.length]!]!;
+  const next = () => { setTurn(turn + 1); setV(''); setMissed(null); };
+  const submit = () => {
+    if (!v.trim()) return;
+    onProgress();
+    if (checkQuizAnswer(item.a, v)) {
+      if (solved + 1 >= mission.amount) return onDone();
+      setSolved(solved + 1);
+      next();
+    } else {
+      navigator.vibrate?.([80, 60, 80]);
+      setMissed(quizDisplayAnswer(item.a));
+    }
+  };
+  return (
+    <div className="m-body">
+      <Count i={solved} n={mission.amount} unit="Question" />
+      <p className="m-question">{item.q}</p>
+      {missed ? (
+        <div className="stack" role="status">
+          <p className="m-missed">Not quite. The answer is <strong>{missed}</strong>.</p>
+          <button className="btn btn-primary btn-block" onClick={next}>Next question</button>
+        </div>
+      ) : (
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <input ref={input} className="input m-answer" value={v} onChange={(e) => setV(e.target.value)} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} aria-label="Your answer" placeholder="Your answer" enterKeyHint="done" />
+          <button className="btn btn-primary btn-block" disabled={!v.trim()}>Check</button>
+        </form>
+      )}
     </div>
   );
 }

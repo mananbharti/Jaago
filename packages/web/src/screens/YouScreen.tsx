@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
-import { Bell, Bot, CheckCircle2, ChevronRight, Copy, Download, Laptop, LogOut, MapPin, Plus, Server, Smartphone, Trash2, TriangleAlert, Upload, Globe, Wrench } from 'lucide-react';
+import { Bell, Bot, Check, ShieldCheck, CheckCircle2, ChevronRight, Copy, Download, Laptop, LogOut, MapPin, Plus, Server, Smartphone, Trash2, TriangleAlert, Upload, Globe, Wrench } from 'lucide-react';
 import { AlarmSchema, type Alarm } from '@jaago/core';
 import { api, getState, serverConfigured, signIn, signOut, pairWithCode, syncNow, toast, updateSession, updateSettings, useStore } from '../lib/store';
 import { ApiError, type ApiKey, type Device } from '../lib/api';
@@ -11,6 +11,9 @@ import { useAsync, useNow } from '../lib/hooks';
 import { relDay, fmtMs } from '../lib/format';
 import { Row, Section, Seg, Sheet, Stepper, Switch, copyText } from '../components/ui';
 import { BrandMark } from '../components/icons';
+import { askConfirm, askText } from '../components/Dialogs';
+import { ACCENTS, accentOf, firstName } from '../lib/personal';
+import { strictSummary, type StrictStatus } from '../lib/strict';
 import type { City } from '../lib/types';
 
 export function YouScreen({ authOpen, setAuthOpen }: { authOpen: boolean; setAuthOpen: (v: boolean) => void }) {
@@ -22,6 +25,7 @@ export function YouScreen({ authOpen, setAuthOpen }: { authOpen: boolean; setAut
       <ThisDevice />
       {session && <Devices />}
       {session && <Assistants />}
+      <MakeItYours />
       <Preferences />
       <DataSection />
       <About />
@@ -62,13 +66,13 @@ function Account({ onSignIn }: { onSignIn: () => void }) {
         <p className="hint">{connText}{lastSync ? `. Last synced ${relDay(lastSync)}, ${fmtMs(lastSync, getState().settings.clock)}.` : '.'}</p>
         <ul className="list">
           <Row title="Name friends see" onClick={async () => {
-            const n = prompt('Your name on wake links', session.displayName)?.trim();
+            const n = await askText({ title: 'Name friends see', label: 'Your name', value: session.displayName, hint: 'Shown on your wake links, like “Wake up Manan”.' });
             if (!n) return;
             try { await api().updateMe({ displayName: n }); updateSession({ displayName: n }); } catch (e) { toast((e as Error).message, { tone: 'bad' }); }
           }}><span className="hint">{session.displayName}</span><ChevronRight /></Row>
           <Row title="Sync now" onClick={() => void syncNow().then(() => toast('Synced')).catch((e) => toast((e as Error).message, { tone: 'bad' }))}><ChevronRight /></Row>
           <Row title="Change password" onClick={() => setPw(true)}><ChevronRight /></Row>
-          <Row title="Sign out of this device" icon={<LogOut />} onClick={() => { if (confirm('Sign out? Alarms stay on this device but stop syncing.')) void signOut(); }} />
+          <Row title="Sign out of this device" icon={<LogOut />} onClick={async () => { if (await askConfirm({ title: 'Sign out of this device?', body: 'Your alarms stay on this device and still ring, but they stop syncing with your other devices.', ok: 'Sign out' })) void signOut(); }} />
           <Row title={<span className="danger-text">Delete account</span>} onClick={() => setDel(true)} />
         </ul>
       </div>
@@ -179,13 +183,61 @@ function ThisDevice() {
     <Section title={`This device · ${platform.name}`}>
       <div className="card">
         <ul className="list">
-          <Row title="Device name" onClick={() => { const n = prompt('Name for this device', deviceName)?.trim(); if (n) updateSettings({ deviceName: n }); }}><span className="hint">{deviceName}</span><ChevronRight /></Row>
+          <Row title="Device name" onClick={async () => { const n = await askText({ title: 'Device name', label: 'Name', value: deviceName, hint: 'Used when you pick which devices an alarm rings on.' }); if (n) updateSettings({ deviceName: n }); }}><span className="hint">{deviceName}</span><ChevronRight /></Row>
         </ul>
         {platform.kind === 'web' && <WebDevice />}
         {platform.desktop && <DesktopOptions />}
         {platform.checks && <Checks />}
       </div>
+      {platform.strict && <StrictMode />}
     </Section>
+  );
+}
+
+/** Android strict mode: an opt-in device admin that blocks uninstalling while an alarm is coming up. */
+function StrictMode() {
+  const clock = useStore((s) => s.settings.clock);
+  const alarms = useStore((s) => s.alarms);
+  const st = useAsync<StrictStatus>(() => platform.strict!.status(), [alarms]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === 'visible') st.reload(); };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+  const s = st.data;
+  if (!s) return null;
+  const nextText = s.nextAt ? `${fmtMs(s.nextAt, clock)} ${relDay(s.nextAt)}` : null;
+  const off = async () => {
+    try { await platform.strict!.off(); toast('Strict mode is off'); } catch (e) { toast((e as Error).message || String(e), { tone: 'bad' }); }
+    st.reload();
+  };
+  return (
+    <div className="card strict" style={{ marginTop: 12 }}>
+      <ul className="list">
+        <Row title={<span className="row" style={{ gap: 8 }}><ShieldCheck className={s.on ? 'good-icon' : 'muted-icon'} />Strict mode</span>} sub={strictSummary(s, nextText)}>
+          <Switch label="Strict mode" checked={s.on} disabled={s.on ? s.locked : !s.hasUpcoming} onChange={(v) => (v ? setOpen(true) : void off())} />
+        </Row>
+      </ul>
+      {open && (
+        <Sheet title="Turn on strict mode?" onClose={() => setOpen(false)}>
+          <div className="stack">
+            <p style={{ margin: 0 }}>While you have an alarm coming up, Android won’t let Jaago be uninstalled, so deleting the app can’t silence it.</p>
+            <ul className="plain-list">
+              <li>Android shows its own screen next. Tap <strong>Activate</strong> there.</li>
+              <li>It switches itself off once no alarms are left, so you can uninstall normally.</li>
+              <li>You can switch it off here any time, except in the hour before an alarm and while it rings.</li>
+              <li>It reads and changes nothing on your phone. It only blocks uninstalling.</li>
+              <li>Android always lets you switch it off in Settings, under Device admin apps. That takes a few deliberate steps, which is the point.</li>
+            </ul>
+            <div className="row">
+              <button className="btn btn-quiet grow" onClick={() => setOpen(false)}>Not now</button>
+              <button className="btn btn-primary grow" onClick={async () => { setOpen(false); try { await platform.strict!.on(); } catch (e) { toast((e as Error).message || String(e), { tone: 'bad' }); } }}>Continue</button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+    </div>
   );
 }
 
@@ -278,7 +330,7 @@ function Devices() {
               {icon(d.kind)}
               <span className="grow"><strong>{d.name}{d.current ? ' (this one)' : ''}</strong>
                 <span className="hint block">{d.online ? 'Online now' : `Last seen ${relDay(d.lastSeen)}`}{d.push ? ' · notifications on' : ''}</span></span>
-              {!d.current && <button className="icon-btn" aria-label={`Remove ${d.name}`} onClick={async () => { if (confirm(`Remove ${d.name}? It is signed out and stops ringing for synced alarms.`)) { await api().removeDevice(d.id).catch(() => undefined); devices.reload(); } }}><Trash2 /></button>}
+              {!d.current && <button className="icon-btn" aria-label={`Remove ${d.name}`} onClick={async () => { if (await askConfirm({ title: `Remove ${d.name}?`, body: 'It is signed out and stops ringing for your synced alarms. Alarms already on it stay there.', ok: 'Remove', danger: true })) { await api().removeDevice(d.id).catch(() => undefined); devices.reload(); } }}><Trash2 /></button>}
             </li>
           ))}
         </ul>
@@ -311,7 +363,7 @@ function Assistants() {
             <li key={k.id} className="device-row">
               <Bot />
               <span className="grow"><strong>{k.name}</strong><span className="hint block">{k.scopes.map((s) => SCOPE_TEXT[s] ?? s).join(', ')} · {k.lastUsed ? `used ${relDay(k.lastUsed)}` : 'not used yet'}</span></span>
-              <button className="icon-btn" aria-label={`Revoke ${k.name}`} onClick={async () => { if (confirm(`Revoke the key for ${k.name}? It stops working right away.`)) { await api().revokeKey(k.id).catch(() => undefined); keys.reload(); } }}><Trash2 /></button>
+              <button className="icon-btn" aria-label={`Revoke ${k.name}`} onClick={async () => { if (await askConfirm({ title: `Revoke ${k.name}’s key?`, body: 'The assistant can no longer read or set your alarms. This takes effect right away.', ok: 'Revoke', danger: true })) { await api().revokeKey(k.id).catch(() => undefined); keys.reload(); } }}><Trash2 /></button>
             </li>
           ))}
         </ul>
@@ -361,6 +413,38 @@ function KeySheet({ onClose }: { onClose: () => void }) {
 }
 
 // ---------- preferences ----------
+function MakeItYours() {
+  const s = useStore((st) => st.settings);
+  const account = useStore((st) => st.session?.displayName);
+  const name = firstName(s.callMe, account);
+  return (
+    <Section title="Make it yours">
+      <div className="card">
+        <ul className="list">
+          <Row title="What should Jaago call you?" sub="Used in greetings on this device" onClick={async () => {
+            const n = await askText({ title: 'Your name', label: 'Call me', value: s.callMe || name, maxLength: 24, hint: 'Only on this device. Your name on wake links is set under Account.' });
+            if (n !== null) updateSettings({ callMe: n });
+          }}><span className="hint">{name || 'Not set'}</span><ChevronRight /></Row>
+          <Row title="Background" sub="Pure black saves battery on OLED phones">
+            <Seg label="Background" value={s.theme} onChange={(v) => updateSettings({ theme: v })} options={[{ value: 'night', label: 'Night' }, { value: 'black', label: 'Black' }]} />
+          </Row>
+        </ul>
+        <div className="field">
+          <span>Accent colour</span>
+          <div className="swatches" role="radiogroup" aria-label="Accent colour">
+            {ACCENTS.map((a) => (
+              <button key={a.id} type="button" role="radio" aria-checked={accentOf(s.accent).id === a.id} aria-label={a.name} title={a.name}
+                className="swatch" style={{ ['--sw' as string]: a.color }} onClick={() => updateSettings({ accent: a.id })}>
+                {accentOf(s.accent).id === a.id && <Check />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function Preferences() {
   const s = useStore((st) => st.settings);
   const [routineText, setRoutineText] = useState('');
